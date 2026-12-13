@@ -1,3 +1,27 @@
+*   Add `ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.in_clause_as_array` to send
+    the values of an `IN` list to PostgreSQL as a single array.
+
+    By default, `Post.where(id: [1, 2, 3])` compiles to `IN ($1, $2, $3)`, so every list
+    length is a different statement: none of them is prepared, and before PostgreSQL 18
+    each one takes its own entry in `pg_stat_statements`. With the setting enabled, the
+    values are a single bind parameter, and the statement is the same for any number of values:
+
+    ```ruby
+    ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.in_clause_as_array = true
+
+    Post.where(id: [1, 2, 3])
+    # SELECT "posts".* FROM "posts" WHERE "posts"."id" = ANY ($1)  [["id", "{1,2,3}"]]
+
+    Post.where.not(id: [1, 2, 3])
+    # SELECT "posts".* FROM "posts" WHERE "posts"."id" <> ALL ($1)  [["id", "{1,2,3}"]]
+    ```
+
+    This applies to every condition built from a Ruby array, including the queries of
+    `preload` and `includes`. The statement is prepared when prepared statements are enabled,
+    and the values are an array literal when they are not.
+
+    *Esteve Castells*
+
 *   Fix writing and querying `bytea[]` columns on PostgreSQL.
 
     A binary value inside an array was sent as a bind parameter hash instead of

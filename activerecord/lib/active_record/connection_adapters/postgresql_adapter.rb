@@ -144,6 +144,24 @@ module ActiveRecord
 
       ##
       # :singleton-method:
+      # By default, a condition on an array of values such as <tt>where(id: [1, 2, 3])</tt>
+      # compiles to <tt>IN ($1, $2, $3)</tt>, with one bind parameter per value. Every list
+      # length is then a different statement: none of them is prepared, and before
+      # PostgreSQL 18 each one takes its own entry in +pg_stat_statements+.
+      #
+      # When enabled, these conditions compile to <tt>= ANY ($1)</tt>, and
+      # <tt>NOT IN</tt> to <tt><> ALL ($1)</tt>, with the values sent as a single array
+      # of the column's type. The statement is then the same for any number of values,
+      # and it is prepared when prepared statements are enabled. This covers every
+      # condition built from a Ruby array, including the queries of +preload+ and +includes+.
+      #
+      # ```
+      # ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.in_clause_as_array = true
+      # ```
+      class_attribute :in_clause_as_array, default: false
+
+      ##
+      # :singleton-method:
       # Toggles automatic decoding of date columns.
       #
       # ```

@@ -1972,6 +1972,40 @@ end
 
 You should run `bin/rails db:migrate` to rebuild your schema.rb if you change this.
 
+#### `ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.in_clause_as_array`
+
+Controls how the Active Record PostgreSQL adapter compiles a condition on an array of values,
+such as `where(id: [1, 2, 3])` or the queries that `preload` and `includes` run. Defaults to `false`.
+
+By default each value is a bind parameter of an `IN` list, so every list length is a different statement:
+
+```sql
+SELECT "posts".* FROM "posts" WHERE "posts"."id" IN ($1, $2, $3)
+```
+
+When `true`, the values are sent as a single array, and the statement is the same for any number of values:
+
+```sql
+SELECT "posts".* FROM "posts" WHERE "posts"."id" = ANY ($1)
+```
+
+`NOT IN` becomes `<> ALL ($1)`. The statement is then prepared once when prepared statements are enabled,
+takes a single entry in `pg_stat_statements` (which before PostgreSQL 18 has one per list length), and
+its text does not grow with the list. The array takes the type of the column, so the same rows are matched.
+
+```ruby
+# config/application.rb
+
+ActiveSupport.on_load(:active_record_postgresqladapter) do
+  self.in_clause_as_array = true
+end
+```
+
+NOTE: A prepared statement may be run with a plan that does not depend on the values (see
+[`plan_cache_mode`](https://www.postgresql.org/docs/current/runtime-config-query.html#GUC-PLAN-CACHE-MODE)),
+for which PostgreSQL does not know the length of the array. Review the plans of queries that combine
+a very long list with other conditions or joins before enabling this.
+
 #### `ActiveRecord::SchemaDumper.ignore_tables`
 
 Accepts an array of tables that should _not_ be included in any generated schema file.

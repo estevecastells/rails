@@ -57,6 +57,20 @@ module Arel # :nodoc: all
           end
         end
 
+        # Compares with a single array instead of a list of values, so that the
+        # statement is the same whatever the number of values.
+        def visit_Arel_Nodes_HomogeneousIn(o, collector)
+          return super unless @connection.in_clause_as_array? && !o.attribute.respond_to?(:comparison_expression)
+
+          values = o.casted_values
+          return super if values.empty?
+
+          visit o.left, collector
+          collector << (o.type == :in ? " = ANY (" : " <> ALL (")
+          collector.add_bind(o.proc_for_binds.call(@connection.in_clause_array(values)), &bind_block)
+          collector << ")"
+        end
+
         def visit_Arel_Nodes_Matches(o, collector)
           op = o.case_sensitive ? " LIKE " : " ILIKE "
           collector = infix_value o, collector, op

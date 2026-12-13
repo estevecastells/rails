@@ -60,6 +60,9 @@ module ActiveRecord
           end
         end
 
+        IN_CLAUSE_ENCODER = PG::TextEncoder::Array.new.freeze # :nodoc:
+        IN_CLAUSE_INTEGER_ENCODER = PG::TextEncoder::Array.new(elements_type: PG::TextEncoder::Integer.new).freeze # :nodoc:
+
         class IntegerOutOf64BitRange < StandardError
           def initialize(msg)
             super(msg)
@@ -183,6 +186,20 @@ module ActiveRecord
             value.to_f
           else
             super
+          end
+        end
+
+        # The serialized values of an +IN+ list as a single array value, which
+        # is compared with <tt>= ANY</tt>. The array takes the type of the column
+        # it is compared to, so the values keep being cast by the database.
+        def in_clause_array(values) # :nodoc:
+          if values.all?(::Integer)
+            # pg converts the integers in C, with no String per value.
+            OID::Array::Data.new(IN_CLAUSE_INTEGER_ENCODER, values)
+          elsif values.any?(::Array)
+            raise TypeError, "can't cast Array"
+          else
+            OID::Array::Data.new(IN_CLAUSE_ENCODER, values)
           end
         end
 

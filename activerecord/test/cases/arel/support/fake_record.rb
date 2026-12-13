@@ -9,7 +9,8 @@ module FakeRecord
 
   class Connection
     attr_reader :tables
-    attr_accessor :visitor
+    attr_accessor :visitor, :in_clause_as_array
+    alias_method :in_clause_as_array?, :in_clause_as_array
 
     def initialize
       @tables = %w{ users photos developers products}
@@ -89,6 +90,10 @@ module FakeRecord
 
     def cast_bound_value(thing)
       thing
+    end
+
+    def in_clause_array(values)
+      "{#{values.join(",")}}"
     end
   end
 
