@@ -1,3 +1,16 @@
+*   Fix writing and querying `bytea[]` columns on PostgreSQL.
+
+    A binary value inside an array was sent as a bind parameter hash instead of
+    text, so saving a record raised `PG::InvalidTextRepresentation`:
+
+    ```ruby
+    # t.binary :chunks, array: true
+    Upload.create!(chunks: ["\x00\xFF".b])
+    # => ActiveRecord::StatementInvalid before, saved now
+    ```
+
+    *Esteve Castells*
+
 *   Quote the role name in `PostgreSQLAdapter#session_auth=`.
 
     The argument was interpolated into `SET SESSION AUTHORIZATION` without
